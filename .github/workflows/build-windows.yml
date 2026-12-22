@@ -17,7 +17,6 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: npm
 
       - name: Setup Rust stable
         uses: dtolnay/rust-toolchain@stable
@@ -28,7 +27,7 @@ jobs:
           workspaces: src-tauri
 
       - name: Install frontend dependencies
-        run: npm ci
+        run: if (Test-Path package-lock.json) { npm ci } else { npm install }
 
       - name: Install Tauri CLI
         run: npm install --no-save @tauri-apps/cli@^2
