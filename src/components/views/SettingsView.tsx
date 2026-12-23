@@ -16,6 +16,9 @@ import {
 import {
   getNativeStorageInfo,
   isTauriDesktop,
+  nativePickStorageFolder,
+  nativeResetStorageRoot,
+  nativeSetStorageRoot,
   openNativeStorageFolder,
   type TauriStorageInfo,
 } from '../../utils/tauriBridge';
@@ -29,6 +32,7 @@ import {
   formatBytes,
   hashPassword,
   listBackupSnapshots,
+  loadAppData,
   loadBackupSnapshot,
   parseBackupFile,
   runIntegrityCheck,
@@ -57,16 +61,91 @@ export function SettingsView() {
   const [newFieldLabel, setNewFieldLabel] = useState('');
   const [newFieldType, setNewFieldType] = useState<'text' | 'number' | 'date'>('text');
   const [passwordInput, setPasswordInput] = useState('');
+  const [customPathInput, setCustomPathInput] = useState('');
+  const [copyOnMove, setCopyOnMove] = useState(true);
+  const [isChangingPath, setIsChangingPath] = useState(false);
   const restoreInputRef = useRef<HTMLInputElement>(null);
 
   const refreshBackups = () => {
     void listBackupSnapshots().then(setBackups);
-    void getNativeStorageInfo().then(setNativeInfo);
+    void getNativeStorageInfo().then((info) => {
+      setNativeInfo(info);
+      if (info) {
+        setCustomPathInput((prev) => (prev ? prev : info.rootDir));
+      }
+    });
   };
 
   useEffect(() => {
     refreshBackups();
   }, []);
+
+  const handleBrowseFolder = async () => {
+    try {
+      const picked = await nativePickStorageFolder();
+      if (picked) {
+        setCustomPathInput(picked);
+      }
+    } catch (err) {
+      notify(err instanceof Error ? err.message : 'Не удалось открыть диалог выбора папки', 'error');
+    }
+  };
+
+  const handleApplyStoragePath = async () => {
+    const trimmed = customPathInput.trim();
+    if (!trimmed) {
+      notify('Укажите путь к папке хранения базы данных', 'warning');
+      return;
+    }
+    setIsChangingPath(true);
+    try {
+      const info = await nativeSetStorageRoot(trimmed, copyOnMove);
+      setNativeInfo(info);
+      setCustomPathInput(info.rootDir);
+      updateSettings({ storageVirtualPath: info.dbPath });
+      const snaps = await listBackupSnapshots();
+      setBackups(snaps);
+      if (!copyOnMove) {
+        const loaded = await loadAppData();
+        if (loaded) {
+          replaceEntireData(loaded, 'Подключение базы данных по новому пути');
+        }
+      }
+      notify(
+        copyOnMove
+          ? `База данных перенесена: ${info.dbPath}`
+          : `Подключена папка хранения: ${info.dbPath}`,
+        'success'
+      );
+    } catch (err) {
+      notify(err instanceof Error ? err.message : 'Не удалось изменить путь хранения БД', 'error');
+    } finally {
+      setIsChangingPath(false);
+    }
+  };
+
+  const handleResetStoragePath = async () => {
+    setIsChangingPath(true);
+    try {
+      const info = await nativeResetStorageRoot(copyOnMove);
+      setNativeInfo(info);
+      setCustomPathInput(info.rootDir);
+      updateSettings({ storageVirtualPath: info.dbPath });
+      const snaps = await listBackupSnapshots();
+      setBackups(snaps);
+      if (!copyOnMove) {
+        const loaded = await loadAppData();
+        if (loaded) {
+          replaceEntireData(loaded, 'Возврат к стандартной базе данных');
+        }
+      }
+      notify(`Путь сброшен по умолчанию: ${info.dbPath}`, 'success');
+    } catch (err) {
+      notify(err instanceof Error ? err.message : 'Не удалось сбросить путь хранения БД', 'error');
+    } finally {
+      setIsChangingPath(false);
+    }
+  };
 
   const handleManualBackup = async () => {
     await createBackupSnapshot(data);
@@ -167,8 +246,13 @@ export function SettingsView() {
                   <span className="ml-2 font-normal text-xs text-[#60a5fa]">
                     {nativeInfo ? nativeInfo.engine : 'Web-версия · IndexedDB'}
                   </span>
+                  {nativeInfo?.isCustomPath && (
+                    <span className="ml-2 text-xs font-normal text-emerald-300">
+                      · Пользовательский путь
+                    </span>
+                  )}
                 </h2>
-                <p className="mt-1 font-mono text-xs text-[#94a3b8]">
+                <p className="mt-1 break-all font-mono text-xs text-[#94a3b8]">
                   {nativeInfo ? nativeInfo.dbPath : data.settings.storageVirtualPath}
                 </p>
                 <p className="mt-0.5 text-[11px] text-[#64748b]">
@@ -212,9 +296,79 @@ export function SettingsView() {
             </div>
           </div>
 
+          {/* Custom Database Storage Path */}
+          <div className="space-y-2.5 rounded-lg border border-[#252e3f] bg-[#0e1116] p-3.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <label htmlFor="custom-db-path" className="text-xs font-medium text-[#e6eaf0]">
+                Собственный путь хранения базы данных
+              </label>
+              {nativeInfo?.defaultRootDir && (
+                <span className="font-mono text-[10.5px] text-[#64748b]">
+                  По умолчанию: {nativeInfo.defaultRootDir}
+                </span>
+              )}
+            </div>
+
+            {isTauriDesktop() ? (
+              <>
+                <div className="flex flex-wrap items-center gap-2">
+                  <input
+                    id="custom-db-path"
+                    type="text"
+                    value={customPathInput}
+                    onChange={(e) => setCustomPathInput(e.target.value)}
+                    placeholder="Например: D:\CorpData\Plan"
+                    className="min-w-[240px] flex-1 rounded-md border border-[#252e3f] bg-[#141922] px-3 py-1.5 font-mono text-xs text-[#e6eaf0] outline-none focus:border-[#3b82f6]"
+                  />
+                  <button
+                    type="button"
+                    disabled={isChangingPath}
+                    onClick={() => void handleBrowseFolder()}
+                    className="inline-flex items-center gap-1.5 rounded-md border border-[#334057] bg-[#1a212e] px-3 py-1.5 text-xs text-[#cbd5e1] hover:text-white disabled:opacity-50"
+                  >
+                    <FolderOpen className="h-3.5 w-3.5" />
+                    Обзор…
+                  </button>
+                  <button
+                    type="button"
+                    disabled={isChangingPath || !customPathInput.trim()}
+                    onClick={() => void handleApplyStoragePath()}
+                    className="rounded-md bg-[#3b82f6] px-3.5 py-1.5 text-xs font-medium text-white hover:bg-[#2563eb] disabled:opacity-50"
+                  >
+                    {isChangingPath ? 'Применение…' : 'Применить путь'}
+                  </button>
+                  {nativeInfo?.isCustomPath && (
+                    <button
+                      type="button"
+                      disabled={isChangingPath}
+                      onClick={() => void handleResetStoragePath()}
+                      className="inline-flex items-center gap-1.5 rounded-md border border-[#334057] bg-[#1a212e] px-3 py-1.5 text-xs text-[#cbd5e1] hover:text-white disabled:opacity-50"
+                    >
+                      <RotateCcw className="h-3.5 w-3.5" />
+                      По умолчанию
+                    </button>
+                  )}
+                </div>
+                <label className="inline-flex cursor-pointer items-center gap-2 text-[11px] text-[#94a3b8]">
+                  <input
+                    type="checkbox"
+                    checked={copyOnMove}
+                    onChange={(e) => setCopyOnMove(e.target.checked)}
+                    className="accent-[#3b82f6]"
+                  />
+                  Перенести текущую базу (planpro.db) и резервные копии в новую папку (если снять — подключит существующую БД по указанному пути)
+                </label>
+              </>
+            ) : (
+              <p className="text-[11px] leading-relaxed text-[#94a3b8]">
+                Выбор произвольной папки на диске (например, <span className="font-mono">D:\PlanData\Plan</span> или сетевого ресурса) и перенос файла <span className="font-mono">planpro.db</span> доступны в установленном Windows-приложении (.exe / .msi). В веб-версии данные хранятся изолированно в IndexedDB браузера.
+              </p>
+            )}
+          </div>
+
           <pre className="overflow-x-auto rounded-lg border border-[#252e3f] bg-[#0e1116] p-3 font-mono text-[11px] leading-relaxed text-[#94a3b8]">
-{`Документы/Plan
-├── Database/planpro.db   (автосохранение в IndexedDB)
+{`${nativeInfo ? nativeInfo.rootDir : 'Документы/Plan'}
+├── Database/planpro.db   (${nativeInfo ? 'SQLite WAL' : 'автосохранение в IndexedDB'})
 ├── Backups/              (внутренние точки восстановления + экспорт JSON)
 ├── Imports/              (журнал импорта Excel)
 ├── Exports/              (выгрузки PNG, JPG, SVG, PDF, XLSX, CSV)

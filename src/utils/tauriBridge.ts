@@ -2,6 +2,8 @@ import type { BackupSnapshotMeta } from '../types/models';
 
 export interface TauriStorageInfo {
   rootDir: string;
+  defaultRootDir: string;
+  isCustomPath: boolean;
   dbPath: string;
   backupsDir: string;
   exportsDir: string;
@@ -91,4 +93,19 @@ export async function nativeSaveExportFile(filename: string, bytes: Uint8Array):
     filename,
     base64Data: uint8ToBase64(bytes),
   });
+}
+
+export async function nativePickStorageFolder(): Promise<string | null> {
+  return tauriInvoke<string | null>('pick_storage_folder');
+}
+
+export async function nativeSetStorageRoot(
+  newRootDir: string,
+  copyExisting: boolean
+): Promise<TauriStorageInfo> {
+  return tauriInvoke<TauriStorageInfo>('set_storage_root', { newRootDir, copyExisting });
+}
+
+export async function nativeResetStorageRoot(copyExisting: boolean): Promise<TauriStorageInfo> {
+  return tauriInvoke<TauriStorageInfo>('reset_storage_root', { copyExisting });
 }

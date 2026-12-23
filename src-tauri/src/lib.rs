@@ -9,12 +9,20 @@ use std::process::Command;
 #[serde(rename_all = "camelCase")]
 pub struct StorageInfo {
     pub root_dir: String,
+    pub default_root_dir: String,
+    pub is_custom_path: bool,
     pub db_path: String,
     pub backups_dir: String,
     pub exports_dir: String,
     pub db_size_bytes: u64,
     pub backup_count: usize,
     pub engine: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+struct StorageConfig {
+    pub custom_root_dir: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -29,15 +37,86 @@ pub struct BackupMeta {
     pub object_count: usize,
 }
 
-fn plan_root_dir() -> Result<PathBuf, String> {
+fn default_plan_root_dir() -> Result<PathBuf, String> {
     let docs = dirs::document_dir()
         .or_else(dirs::home_dir)
         .ok_or_else(|| "Не удалось определить папку Документы пользователя".to_string())?;
     Ok(docs.join("Plan"))
 }
 
-fn ensure_folder_structure() -> Result<PathBuf, String> {
-    let root = plan_root_dir()?;
+fn storage_config_path() -> Result<PathBuf, String> {
+    let base = dirs::config_dir()
+        .or_else(dirs::home_dir)
+        .ok_or_else(|| "Не удалось определить каталог конфигурации пользователя".to_string())?;
+    Ok(base.join("PlanPro").join("storage_config.json"))
+}
+
+fn load_storage_config() -> StorageConfig {
+    let Ok(cfg_path) = storage_config_path() else {
+        return StorageConfig::default();
+    };
+    let Ok(text) = fs::read_to_string(&cfg_path) else {
+        return StorageConfig::default();
+    };
+    serde_json::from_str::<StorageConfig>(&text).unwrap_or_default()
+}
+
+fn save_storage_config(cfg: &StorageConfig) -> Result<(), String> {
+    let cfg_path = storage_config_path()?;
+    if let Some(parent) = cfg_path.parent() {
+        fs::create_dir_all(parent)
+            .map_err(|e| format!("Не удалось создать папку настроек: {}", e))?;
+    }
+    let json = serde_json::to_string_pretty(cfg)
+        .map_err(|e| format!("Ошибка сериализации настроек пути: {}", e))?;
+    fs::write(&cfg_path, json.as_bytes())
+        .map_err(|e| format!("Не удалось сохранить путь хранения БД: {}", e))?;
+    Ok(())
+}
+
+fn normalize_custom_root(raw: &str) -> Result<PathBuf, String> {
+    let trimmed = raw.trim().trim_matches('"').trim();
+    if trimmed.is_empty() {
+        return Err("Укажите путь к папке хранения базы данных".to_string());
+    }
+    let mut path = PathBuf::from(trimmed);
+    if !path.is_absolute() {
+        return Err("Путь должен быть абсолютным (например, D:\\PlanData\\Plan)".to_string());
+    }
+    // If user pasted a direct path to planpro.db, unwrap to its root folder
+    if let Some(fname) = path.file_name().and_then(|n| n.to_str()) {
+        if fname.eq_ignore_ascii_case("planpro.db") {
+            if let Some(parent) = path.parent() {
+                path = parent.to_path_buf();
+            }
+        }
+    }
+    // If user selected the "Database" subfolder directly, unwrap one level to avoid Database\Database\planpro.db
+    if let Some(fname) = path.file_name().and_then(|n| n.to_str()) {
+        if fname.eq_ignore_ascii_case("database") {
+            if let Some(parent) = path.parent() {
+                path = parent.to_path_buf();
+            }
+        }
+    }
+    Ok(path)
+}
+
+fn plan_root_dir() -> Result<PathBuf, String> {
+    let cfg = load_storage_config();
+    if let Some(custom) = cfg.custom_root_dir {
+        let trimmed = custom.trim();
+        if !trimmed.is_empty() {
+            let p = PathBuf::from(trimmed);
+            if p.is_absolute() {
+                return Ok(p);
+            }
+        }
+    }
+    default_plan_root_dir()
+}
+
+fn ensure_folder_structure_at(root: &PathBuf) -> Result<(), String> {
     let subdirs = [
         "Database",
         "Backups",
@@ -49,16 +128,22 @@ fn ensure_folder_structure() -> Result<PathBuf, String> {
     ];
     for sub in subdirs {
         fs::create_dir_all(root.join(sub))
-            .map_err(|e| format!("Ошибка создания папки {}: {}", sub, e))?;
+            .map_err(|e| format!("Ошибка создания папки {} ({}): {}", sub, root.display(), e))?;
     }
+    Ok(())
+}
+
+fn ensure_folder_structure() -> Result<PathBuf, String> {
+    let root = plan_root_dir()?;
+    ensure_folder_structure_at(&root)?;
     Ok(root)
 }
 
-fn open_db() -> Result<(Connection, PathBuf), String> {
-    let root = ensure_folder_structure()?;
+fn open_db_at(root: &PathBuf) -> Result<(Connection, PathBuf), String> {
+    ensure_folder_structure_at(root)?;
     let db_path = root.join("Database").join("planpro.db");
     let conn = Connection::open(&db_path)
-        .map_err(|e| format!("Ошибка открытия SQLite planpro.db: {}", e))?;
+        .map_err(|e| format!("Ошибка открытия SQLite planpro.db ({}): {}", db_path.display(), e))?;
 
     // Crash-safe journaling and schema initialization
     conn.execute_batch(
@@ -87,10 +172,73 @@ fn open_db() -> Result<(Connection, PathBuf), String> {
     Ok((conn, db_path))
 }
 
-#[tauri::command]
-fn get_storage_info() -> Result<StorageInfo, String> {
+fn open_db() -> Result<(Connection, PathBuf), String> {
+    let root = plan_root_dir()?;
+    open_db_at(&root)
+}
+
+fn copy_storage_contents(old_root: &PathBuf, new_root: &PathBuf) -> Result<(), String> {
+    // Checkpoint WAL in old DB so planpro.db holds all committed writes
+    let old_db_path = old_root.join("Database").join("planpro.db");
+    if old_db_path.exists() {
+        if let Ok(conn) = Connection::open(&old_db_path) {
+            let _ = conn.execute_batch("PRAGMA wal_checkpoint(TRUNCATE);");
+        }
+        let new_db_path = new_root.join("Database").join("planpro.db");
+        fs::copy(&old_db_path, &new_db_path)
+            .map_err(|e| format!("Не удалось скопировать файл базы данных planpro.db: {}", e))?;
+    }
+
+    // Copy backup files if any exist
+    let old_backups = old_root.join("Backups");
+    let new_backups = new_root.join("Backups");
+    if old_backups.is_dir() {
+        fs::create_dir_all(&new_backups).map_err(|e| e.to_string())?;
+        if let Ok(entries) = fs::read_dir(&old_backups) {
+            for entry in entries.flatten() {
+                let path = entry.path();
+                if path.is_file() {
+                    if let Some(name) = path.file_name() {
+                        let _ = fs::copy(&path, new_backups.join(name));
+                    }
+                }
+            }
+        }
+    }
+
+    // Rewrite backup file_path entries inside the copied SQLite database to point at new_root/Backups
+    let new_db_path = new_root.join("Database").join("planpro.db");
+    if new_db_path.exists() {
+        if let Ok(conn) = Connection::open(&new_db_path) {
+            let mut rows_to_fix: Vec<(String, String)> = Vec::new();
+            if let Ok(mut stmt) = conn.prepare("SELECT id, file_path FROM backups") {
+                if let Ok(iter) = stmt.query_map([], |row| Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?))) {
+                    for pair in iter.flatten() {
+                        rows_to_fix.push(pair);
+                    }
+                }
+            }
+            for (id, old_fp) in rows_to_fix {
+                let old_path = PathBuf::from(&old_fp);
+                if let Some(fname) = old_path.file_name() {
+                    let updated = new_backups.join(fname);
+                    let _ = conn.execute(
+                        "UPDATE backups SET file_path = ?1 WHERE id = ?2",
+                        params![updated.to_string_lossy().to_string(), id],
+                    );
+                }
+            }
+        }
+    }
+
+    Ok(())
+}
+
+fn build_storage_info() -> Result<StorageInfo, String> {
+    let default_root = default_plan_root_dir()?;
     let root = ensure_folder_structure()?;
-    let (conn, db_path) = open_db()?;
+    let is_custom_path = root != default_root;
+    let (conn, db_path) = open_db_at(&root)?;
     let db_size_bytes = fs::metadata(&db_path).map(|m| m.len()).unwrap_or(0);
     let backup_count: usize = conn
         .query_row("SELECT COUNT(*) FROM backups", [], |row| row.get::<_, i64>(0))
@@ -98,6 +246,8 @@ fn get_storage_info() -> Result<StorageInfo, String> {
 
     Ok(StorageInfo {
         root_dir: root.to_string_lossy().to_string(),
+        default_root_dir: default_root.to_string_lossy().to_string(),
+        is_custom_path,
         db_path: db_path.to_string_lossy().to_string(),
         backups_dir: root.join("Backups").to_string_lossy().to_string(),
         exports_dir: root.join("Exports").to_string_lossy().to_string(),
@@ -105,6 +255,86 @@ fn get_storage_info() -> Result<StorageInfo, String> {
         backup_count,
         engine: "SQLite (WAL) · Локальная ФС Windows".to_string(),
     })
+}
+
+#[tauri::command]
+fn get_storage_info() -> Result<StorageInfo, String> {
+    build_storage_info()
+}
+
+#[tauri::command]
+fn pick_storage_folder() -> Result<Option<String>, String> {
+    #[cfg(target_os = "windows")]
+    {
+        use std::os::windows::process::CommandExt;
+        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+        let current = plan_root_dir()
+            .unwrap_or_else(|_| PathBuf::new())
+            .to_string_lossy()
+            .replace('\'', "''");
+        let ps_script = format!(
+            "[Console]::OutputEncoding = [System.Text.UTF8Encoding]::new(); \
+             Add-Type -AssemblyName System.Windows.Forms; \
+             $dlg = New-Object System.Windows.Forms.FolderBrowserDialog; \
+             $dlg.Description = 'Выберите папку для хранения базы данных ПланПро'; \
+             $dlg.ShowNewFolderButton = $true; \
+             if ('{}' -and (Test-Path '{}')) {{ $dlg.SelectedPath = '{}' }}; \
+             if ($dlg.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) {{ Write-Output $dlg.SelectedPath }}",
+            current, current, current
+        );
+        let output = Command::new("powershell")
+            .args(["-NoProfile", "-Sta", "-Command", &ps_script])
+            .creation_flags(CREATE_NO_WINDOW)
+            .output()
+            .map_err(|e| format!("Не удалось открыть диалог выбора папки: {}", e))?;
+        let selected = String::from_utf8_lossy(&output.stdout).trim().to_string();
+        if selected.is_empty() {
+            Ok(None)
+        } else {
+            Ok(Some(selected))
+        }
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        Err("Нативный выбор папки доступен в Windows-версии приложения".to_string())
+    }
+}
+
+#[tauri::command]
+fn set_storage_root(new_root_dir: String, copy_existing: bool) -> Result<StorageInfo, String> {
+    let old_root = plan_root_dir()?;
+    let target_root = normalize_custom_root(&new_root_dir)?;
+    ensure_folder_structure_at(&target_root)?;
+
+    // Verify write permission inside target Database directory
+    let probe = target_root.join("Database").join(".write_test");
+    fs::write(&probe, b"ok")
+        .map_err(|e| format!("Нет прав на запись в выбранную папку ({}): {}", target_root.display(), e))?;
+    let _ = fs::remove_file(&probe);
+
+    if copy_existing && old_root != target_root {
+        copy_storage_contents(&old_root, &target_root)?;
+    }
+
+    // Verify SQLite opens cleanly at the new location before updating config pointer
+    let _ = open_db_at(&target_root)?;
+
+    let default_root = default_plan_root_dir()?;
+    let cfg = StorageConfig {
+        custom_root_dir: if target_root == default_root {
+            None
+        } else {
+            Some(target_root.to_string_lossy().to_string())
+        },
+    };
+    save_storage_config(&cfg)?;
+    build_storage_info()
+}
+
+#[tauri::command]
+fn reset_storage_root(copy_existing: bool) -> Result<StorageInfo, String> {
+    let default_root = default_plan_root_dir()?;
+    set_storage_root(default_root.to_string_lossy().to_string(), copy_existing)
 }
 
 #[tauri::command]
@@ -366,7 +596,10 @@ pub fn run() {
             load_backup,
             delete_backup,
             open_storage_folder,
-            save_export_file
+            save_export_file,
+            pick_storage_folder,
+            set_storage_root,
+            reset_storage_root
         ])
         .run(tauri::generate_context!())
         .expect("Ошибка запуска desktop-приложения ПланПро");
