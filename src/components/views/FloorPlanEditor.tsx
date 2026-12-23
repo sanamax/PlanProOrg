@@ -72,7 +72,9 @@ export function FloorPlanEditor() {
     savePlanVariant,
     deletePlanVariant,
     notify,
+    theme,
   } = useApp();
+  const isLight = theme === 'light';
 
   const prefs = data.settings.editor;
   const svgRef = useRef<SVGSVGElement>(null);
@@ -905,8 +907,8 @@ export function FloorPlanEditor() {
                 cx={obj.x}
                 cy={obj.y}
                 r={7}
-                fill="#0e1116"
-                stroke="#60a5fa"
+                fill={isLight ? '#ffffff' : '#0e1116'}
+                stroke={isLight ? '#2563eb' : '#60a5fa'}
                 strokeWidth={2}
                 style={{ cursor: 'crosshair' }}
                 onPointerDown={(e) => startDrag(e, 'wall-p1', obj.id)}
@@ -915,8 +917,8 @@ export function FloorPlanEditor() {
                 cx={x2}
                 cy={y2}
                 r={7}
-                fill="#0e1116"
-                stroke="#60a5fa"
+                fill={isLight ? '#ffffff' : '#0e1116'}
+                stroke={isLight ? '#2563eb' : '#60a5fa'}
                 strokeWidth={2}
                 style={{ cursor: 'crosshair' }}
                 onPointerDown={(e) => startDrag(e, 'wall-p2', obj.id)}
@@ -935,6 +937,17 @@ export function FloorPlanEditor() {
     if (obj.kind === 'room') {
       const catLabel = ROOM_CATEGORY_LABELS[obj.roomCategory ?? 'office'];
       const area = obj.areaSqm ?? Math.round((obj.width * obj.height) / 1000);
+      const lightRoomFills: Record<string, string> = {
+        office: '#e8f0fe',
+        meeting: '#ecfdf5',
+        server: '#f3e8ff',
+        corridor: '#e9edf3',
+        storage: '#fef3c7',
+        tech: '#f1f5f9',
+      };
+      const roomFill = isLight
+        ? lightRoomFills[obj.roomCategory ?? 'office'] ?? '#eef2f7'
+        : obj.fillColor ?? '#1b283d';
       return (
         <g key={obj.id} transform={transform} onPointerDown={(e) => startDrag(e, 'move')} onContextMenu={onContext} style={{ cursor: obj.locked ? 'not-allowed' : 'move' }}>
           <rect
@@ -942,15 +955,15 @@ export function FloorPlanEditor() {
             y={obj.y}
             width={obj.width}
             height={obj.height}
-            fill={obj.fillColor ?? '#1b283d'}
+            fill={roomFill}
             fillOpacity={obj.opacity ?? 0.92}
-            stroke={isSel ? '#60a5fa' : '#2d3b52'}
+            stroke={isSel ? (isLight ? '#2563eb' : '#60a5fa') : isLight ? '#b6c4d6' : '#2d3b52'}
             strokeWidth={isSel ? 2 : 1}
           />
           <text
             x={obj.x + 12}
             y={obj.y + 22}
-            fill="#cbd5e1"
+            fill={isLight ? '#0f172a' : '#cbd5e1'}
             fontSize="12"
             fontWeight="600"
             style={{ pointerEvents: 'none' }}
@@ -961,7 +974,7 @@ export function FloorPlanEditor() {
           <text
             x={obj.x + 12}
             y={obj.y + 38}
-            fill="#64748b"
+            fill={isLight ? '#475569' : '#64748b'}
             fontSize="10"
             fontFamily="JetBrains Mono, monospace"
             style={{ pointerEvents: 'none' }}
@@ -973,7 +986,7 @@ export function FloorPlanEditor() {
               x={obj.x + obj.width / 2}
               y={obj.y - 6}
               textAnchor="middle"
-              fill="#93c5fd"
+              fill={isLight ? '#2563eb' : '#93c5fd'}
               fontSize="10"
               fontFamily="JetBrains Mono, monospace"
             >
@@ -1001,12 +1014,20 @@ export function FloorPlanEditor() {
 
       return (
         <g key={obj.id} transform={transform} onPointerDown={(e) => startDrag(e, 'move')} onContextMenu={onContext} style={{ cursor: 'move' }}>
-          <rect x={obj.x} y={obj.y} width={obj.width} height={obj.height} fill="#0e1116" stroke={isSel ? '#60a5fa' : '#475569'} strokeWidth={1} />
-          <line x1={hingeX} y1={hingeY} x2={leafEndX} y2={leafEndY} stroke="#93c5fd" strokeWidth={2.5} />
+          <rect
+            x={obj.x}
+            y={obj.y}
+            width={obj.width}
+            height={obj.height}
+            fill={isLight ? '#f3f6fa' : '#0e1116'}
+            stroke={isSel ? '#2563eb' : isLight ? '#64748b' : '#475569'}
+            strokeWidth={1}
+          />
+          <line x1={hingeX} y1={hingeY} x2={leafEndX} y2={leafEndY} stroke={isLight ? '#2563eb' : '#93c5fd'} strokeWidth={2.5} />
           <path
             d={`M ${leafEndX} ${leafEndY} A ${r} ${r} 0 0 ${sweep} ${arcEndX} ${arcEndY}`}
             fill="none"
-            stroke="#60a5fa"
+            stroke={isLight ? '#3b82f6' : '#60a5fa'}
             strokeWidth={1.2}
             strokeDasharray="4 3"
             opacity={0.75}
@@ -1020,8 +1041,16 @@ export function FloorPlanEditor() {
     if (obj.kind === 'window') {
       return (
         <g key={obj.id} transform={transform} onPointerDown={(e) => startDrag(e, 'move')} onContextMenu={onContext} style={{ cursor: 'move' }}>
-          <rect x={obj.x} y={obj.y} width={obj.width} height={obj.height} fill="#0f2538" stroke={isSel ? '#60a5fa' : '#38bdf8'} strokeWidth={1.5} />
-          <line x1={obj.x} y1={obj.y + obj.height / 2} x2={obj.x + obj.width} y2={obj.y + obj.height / 2} stroke="#7dd3fc" strokeWidth={1.5} />
+          <rect
+            x={obj.x}
+            y={obj.y}
+            width={obj.width}
+            height={obj.height}
+            fill={isLight ? '#bae6fd' : '#0f2538'}
+            stroke={isSel ? '#2563eb' : isLight ? '#0284c7' : '#38bdf8'}
+            strokeWidth={1.5}
+          />
+          <line x1={obj.x} y1={obj.y + obj.height / 2} x2={obj.x + obj.width} y2={obj.y + obj.height / 2} stroke={isLight ? '#0369a1' : '#7dd3fc'} strokeWidth={1.5} />
           {isSel && !obj.locked && renderHandles(obj, startDrag)}
         </g>
       );
@@ -1051,8 +1080,16 @@ export function FloorPlanEditor() {
             width={obj.width}
             height={obj.height}
             rx={6}
-            fill={prefs.showOccupancy ? '#162d24' : '#18202c'}
-            stroke={hasConflict ? '#f59e0b' : isHl ? '#fbbf24' : isSel ? '#60a5fa' : '#334057'}
+            fill={
+              prefs.showOccupancy
+                ? isLight
+                  ? '#ecfdf5'
+                  : '#162d24'
+                : isLight
+                ? '#ffffff'
+                : '#18202c'
+            }
+            stroke={hasConflict ? '#f59e0b' : isHl ? '#fbbf24' : isSel ? (isLight ? '#2563eb' : '#60a5fa') : isLight ? '#cbd5e1' : '#334057'}
             strokeWidth={isHl || hasConflict ? 2.5 : isSel ? 2 : 1.2}
           />
           {/* Subtle gender strip on top */}
@@ -1060,7 +1097,7 @@ export function FloorPlanEditor() {
           <text
             x={obj.x + 10}
             y={obj.y + 21}
-            fill="#f1f5f9"
+            fill={isLight ? '#0f172a' : '#f1f5f9'}
             fontSize="11.5"
             fontWeight="600"
             style={{ pointerEvents: 'none' }}
@@ -1070,7 +1107,7 @@ export function FloorPlanEditor() {
           <text
             x={obj.x + 10}
             y={obj.y + 35}
-            fill="#94a3b8"
+            fill={isLight ? '#475569' : '#94a3b8'}
             fontSize="9.5"
             style={{ pointerEvents: 'none' }}
           >
@@ -1103,15 +1140,25 @@ export function FloorPlanEditor() {
             width={obj.width}
             height={obj.height}
             rx={6}
-            fill={prefs.showOccupancy && isFree ? '#132a1e' : '#131922'}
-            stroke={isSel ? '#60a5fa' : isFree ? '#22c55e' : '#f59e0b'}
+            fill={
+              prefs.showOccupancy && isFree
+                ? isLight
+                  ? '#dcfce7'
+                  : '#132a1e'
+                : isLight
+                ? isFree
+                  ? '#f0fdf4'
+                  : '#fffbeb'
+                : '#131922'
+            }
+            stroke={isSel ? '#2563eb' : isFree ? '#16a34a' : '#d97706'}
             strokeWidth={1.4}
             strokeDasharray="5 3"
           />
-          <text x={obj.x + obj.width / 2} y={obj.y + obj.height / 2 - 4} textAnchor="middle" fill={isFree ? '#86efac' : '#fcd34d'} fontSize="10.5" fontWeight="600" style={{ pointerEvents: 'none' }}>
+          <text x={obj.x + obj.width / 2} y={obj.y + obj.height / 2 - 4} textAnchor="middle" fill={isLight ? (isFree ? '#166534' : '#92400e') : isFree ? '#86efac' : '#fcd34d'} fontSize="10.5" fontWeight="600" style={{ pointerEvents: 'none' }}>
             {obj.label}
           </text>
-          <text x={obj.x + obj.width / 2} y={obj.y + obj.height / 2 + 12} textAnchor="middle" fill="#64748b" fontSize="9.5" fontFamily="JetBrains Mono, monospace" style={{ pointerEvents: 'none' }}>
+          <text x={obj.x + obj.width / 2} y={obj.y + obj.height / 2 + 12} textAnchor="middle" fill={isLight ? '#475569' : '#64748b'} fontSize="9.5" fontFamily="JetBrains Mono, monospace" style={{ pointerEvents: 'none' }}>
             {obj.workplaceCode || obj.code || ''}
           </text>
           {isSel && !obj.locked && renderHandles(obj, startDrag)}
@@ -1125,7 +1172,7 @@ export function FloorPlanEditor() {
       const stepW = obj.width / steps;
       return (
         <g key={obj.id} transform={transform} onPointerDown={(e) => startDrag(e, 'move')} onContextMenu={onContext} style={{ cursor: 'move' }}>
-          <rect x={obj.x} y={obj.y} width={obj.width} height={obj.height} fill="#18202c" stroke={isSel ? '#60a5fa' : '#475569'} strokeWidth={1.5} />
+          <rect x={obj.x} y={obj.y} width={obj.width} height={obj.height} fill={isLight ? '#e2e8f0' : '#18202c'} stroke={isSel ? '#2563eb' : isLight ? '#64748b' : '#475569'} strokeWidth={1.5} />
           {Array.from({ length: steps - 1 }).map((_, idx) => (
             <line
               key={idx}
@@ -1133,12 +1180,12 @@ export function FloorPlanEditor() {
               y1={obj.y}
               x2={obj.x + (idx + 1) * stepW}
               y2={obj.y + obj.height}
-              stroke="#475569"
+              stroke={isLight ? '#94a3b8' : '#475569'}
               strokeWidth={1}
             />
           ))}
-          <line x1={obj.x + 12} y1={cy} x2={obj.x + obj.width - 12} y2={cy} stroke="#94a3b8" strokeWidth={1.5} />
-          <text x={cx} y={obj.y + 14} textAnchor="middle" fill="#94a3b8" fontSize="9.5" style={{ pointerEvents: 'none' }}>
+          <line x1={obj.x + 12} y1={cy} x2={obj.x + obj.width - 12} y2={cy} stroke={isLight ? '#475569' : '#94a3b8'} strokeWidth={1.5} />
+          <text x={cx} y={obj.y + 14} textAnchor="middle" fill={isLight ? '#334155' : '#94a3b8'} fontSize="9.5" style={{ pointerEvents: 'none' }}>
             {obj.label}
           </text>
           {isSel && !obj.locked && renderHandles(obj, startDrag)}
@@ -1150,9 +1197,9 @@ export function FloorPlanEditor() {
     if (obj.kind === 'column') {
       return (
         <g key={obj.id} transform={transform} onPointerDown={(e) => startDrag(e, 'move')} onContextMenu={onContext} style={{ cursor: 'move' }}>
-          <rect x={obj.x} y={obj.y} width={obj.width} height={obj.height} fill="#475569" stroke={isSel ? '#60a5fa' : '#94a3b8'} strokeWidth={1.5} />
-          <line x1={obj.x} y1={obj.y} x2={obj.x + obj.width} y2={obj.y + obj.height} stroke="#1e293b" strokeWidth={1} />
-          <line x1={obj.x + obj.width} y1={obj.y} x2={obj.x} y2={obj.y + obj.height} stroke="#1e293b" strokeWidth={1} />
+          <rect x={obj.x} y={obj.y} width={obj.width} height={obj.height} fill={isLight ? '#94a3b8' : '#475569'} stroke={isSel ? '#2563eb' : isLight ? '#475569' : '#94a3b8'} strokeWidth={1.5} />
+          <line x1={obj.x} y1={obj.y} x2={obj.x + obj.width} y2={obj.y + obj.height} stroke={isLight ? '#334155' : '#1e293b'} strokeWidth={1} />
+          <line x1={obj.x + obj.width} y1={obj.y} x2={obj.x} y2={obj.y + obj.height} stroke={isLight ? '#334155' : '#1e293b'} strokeWidth={1} />
           {isSel && !obj.locked && renderHandles(obj, startDrag)}
         </g>
       );
@@ -1168,12 +1215,12 @@ export function FloorPlanEditor() {
             y={obj.y}
             width={obj.width}
             height={obj.height}
-            fill={isEnt ? '#1d3a2c' : '#0e1116'}
-            stroke={isSel ? '#60a5fa' : isEnt ? '#4ade80' : '#64748b'}
+            fill={isEnt ? (isLight ? '#dcfce7' : '#1d3a2c') : isLight ? '#f8fafc' : '#0e1116'}
+            stroke={isSel ? '#2563eb' : isEnt ? '#16a34a' : '#64748b'}
             strokeWidth={1.5}
             strokeDasharray={isEnt ? undefined : '4 3'}
           />
-          <text x={cx} y={cy + 3} textAnchor="middle" fill={isEnt ? '#86efac' : '#94a3b8'} fontSize="10" style={{ pointerEvents: 'none' }}>
+          <text x={cx} y={cy + 3} textAnchor="middle" fill={isEnt ? (isLight ? '#166534' : '#86efac') : isLight ? '#334155' : '#94a3b8'} fontSize="10" style={{ pointerEvents: 'none' }}>
             {obj.label}
           </text>
           {isSel && !obj.locked && renderHandles(obj, startDrag)}
@@ -1182,20 +1229,35 @@ export function FloorPlanEditor() {
     }
 
     // Furniture & Equipment generic clean CAD symbol
-    const fillMap: Partial<Record<PlanObjectKind, string>> = {
-      desk: '#232c3b',
-      chair: '#1e2633',
-      cabinet: '#262f3f',
-      rack: '#232b38',
-      pedestal: '#252d3c',
-      computer: '#1a2738',
-      monitor: '#0f1e30',
-      printer: '#2a2433',
-      mfp: '#2d2538',
-      server_rack: '#2f1f3d',
-      phone: '#1e2b2b',
-      other_equipment: '#242933',
-    };
+    const fillMap: Partial<Record<PlanObjectKind, string>> = isLight
+      ? {
+          desk: '#ffffff',
+          chair: '#e2e8f0',
+          cabinet: '#e2e8f0',
+          rack: '#e2e8f0',
+          pedestal: '#e5e7eb',
+          computer: '#e0f2fe',
+          monitor: '#bae6fd',
+          printer: '#f3e8ff',
+          mfp: '#ede9fe',
+          server_rack: '#f3e8ff',
+          phone: '#ccfbf1',
+          other_equipment: '#e2e8f0',
+        }
+      : {
+          desk: '#232c3b',
+          chair: '#1e2633',
+          cabinet: '#262f3f',
+          rack: '#232b38',
+          pedestal: '#252d3c',
+          computer: '#1a2738',
+          monitor: '#0f1e30',
+          printer: '#2a2433',
+          mfp: '#2d2538',
+          server_rack: '#2f1f3d',
+          phone: '#1e2b2b',
+          other_equipment: '#242933',
+        };
     const strokeMap: Partial<Record<PlanObjectKind, string>> = {
       server_rack: '#a855f7',
       printer: '#c084fc',
@@ -1211,8 +1273,8 @@ export function FloorPlanEditor() {
           width={obj.width}
           height={obj.height}
           rx={obj.kind === 'chair' ? obj.width / 2 : 3}
-          fill={fillMap[obj.kind] ?? '#222a38'}
-          stroke={isSel ? '#60a5fa' : strokeMap[obj.kind] ?? '#475569'}
+          fill={fillMap[obj.kind] ?? (isLight ? '#f1f5f9' : '#222a38')}
+          stroke={isSel ? '#2563eb' : strokeMap[obj.kind] ?? (isLight ? '#94a3b8' : '#475569')}
           strokeWidth={isSel ? 2 : 1.2}
         />
         {obj.width >= 38 && (
@@ -1220,7 +1282,7 @@ export function FloorPlanEditor() {
             x={cx}
             y={cy + 3.5}
             textAnchor="middle"
-            fill="#cbd5e1"
+            fill={isLight ? '#1e293b' : '#cbd5e1'}
             fontSize="9.5"
             style={{ pointerEvents: 'none' }}
           >
@@ -1595,7 +1657,7 @@ export function FloorPlanEditor() {
                 <path
                   d={`M ${prefs.gridSize} 0 L 0 0 0 ${prefs.gridSize}`}
                   fill="none"
-                  stroke="#1c2432"
+                  stroke={isLight ? '#dde5ef' : '#1c2432'}
                   strokeWidth="0.8"
                 />
               </pattern>
@@ -1609,7 +1671,7 @@ export function FloorPlanEditor() {
                 <path
                   d={`M ${prefs.gridSize * 5} 0 L 0 0 0 ${prefs.gridSize * 5}`}
                   fill="none"
-                  stroke="#253044"
+                  stroke={isLight ? '#c5d0df' : '#253044'}
                   strokeWidth="1"
                 />
               </pattern>

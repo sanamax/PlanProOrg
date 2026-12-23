@@ -12,10 +12,12 @@ import {
   Maximize2,
   Menu,
   Minimize2,
+  Moon,
   Network,
   Redo2,
   Search,
   Settings,
+  Sun,
   Undo2,
   Users,
   X,
@@ -66,6 +68,8 @@ function PlanProShell() {
     redo,
     lockApp,
     isSaving,
+    theme,
+    toggleTheme,
   } = useApp();
 
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
@@ -125,6 +129,7 @@ function PlanProShell() {
               <button
                 key={item.id}
                 type="button"
+                data-nav-active={active ? 'true' : undefined}
                 onClick={() => setActiveSection(item.id)}
                 className={`flex w-full items-center gap-2.5 rounded-md px-3 py-2 text-left text-[13px] font-medium transition-colors ${
                   active
@@ -163,6 +168,7 @@ function PlanProShell() {
                 <button
                   key={item.id}
                   type="button"
+                  data-nav-active={activeSection === item.id ? 'true' : undefined}
                   onClick={() => {
                     setActiveSection(item.id);
                     setMobileNavOpen(false);
@@ -264,6 +270,16 @@ function PlanProShell() {
                 <Lock className="h-3.5 w-3.5" />
               </button>
             )}
+
+            <button
+              type="button"
+              onClick={toggleTheme}
+              title={theme === 'dark' ? 'Включить дневной режим' : 'Включить ночной режим'}
+              aria-label={theme === 'dark' ? 'Включить дневной режим' : 'Включить ночной режим'}
+              className="flex h-8 w-8 items-center justify-center rounded-md border border-[#252e3f] bg-[#1a212e] text-[#cbd5e1] transition-colors hover:text-white"
+            >
+              {theme === 'dark' ? <Sun className="h-3.5 w-3.5" /> : <Moon className="h-3.5 w-3.5" />}
+            </button>
 
             <button
               type="button"

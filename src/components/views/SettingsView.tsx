@@ -5,9 +5,11 @@ import {
   Download,
   FolderOpen,
   Lock,
+  Moon,
   Plus,
   RotateCcw,
   ShieldCheck,
+  Sun,
   Trash2,
   Upload,
 } from 'lucide-react';
@@ -45,6 +47,8 @@ export function SettingsView() {
     resetToDemoData,
     lockApp,
     notify,
+    theme,
+    setTheme,
   } = useApp();
 
   const [backups, setBackups] = useState<BackupSnapshotMeta[]>([]);
@@ -113,6 +117,44 @@ export function SettingsView() {
             Управление локальной базой данных, резервными копиями, пользовательскими полями и параметрами редактора.
           </p>
         </div>
+
+        {/* Appearance / Day & Night mode */}
+        <section className="rounded-xl border border-[#252e3f] bg-[#141922] p-5">
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <div>
+              <h2 className="text-sm font-semibold text-[#e6eaf0]">Тема оформления</h2>
+              <p className="mt-1 text-xs text-[#94a3b8]">
+                Переключение между ночным и дневным режимом интерфейса и чертежа. Выбор сохраняется на этом устройстве.
+              </p>
+            </div>
+            <div className="inline-flex rounded-lg border border-[#252e3f] bg-[#0e1116] p-1">
+              <button
+                type="button"
+                onClick={() => setTheme('light')}
+                className={`inline-flex items-center gap-1.5 rounded-md px-3.5 py-1.5 text-xs font-medium transition-colors ${
+                  theme === 'light'
+                    ? 'bg-[#3b82f6] text-white'
+                    : 'text-[#94a3b8] hover:text-[#e6eaf0]'
+                }`}
+              >
+                <Sun className="h-3.5 w-3.5" />
+                Дневной
+              </button>
+              <button
+                type="button"
+                onClick={() => setTheme('dark')}
+                className={`inline-flex items-center gap-1.5 rounded-md px-3.5 py-1.5 text-xs font-medium transition-colors ${
+                  theme === 'dark'
+                    ? 'bg-[#3b82f6] text-white'
+                    : 'text-[#94a3b8] hover:text-[#e6eaf0]'
+                }`}
+              >
+                <Moon className="h-3.5 w-3.5" />
+                Ночной
+              </button>
+            </div>
+          </div>
+        </section>
 
         {/* Local Storage & Backups */}
         <section className="rounded-xl border border-[#252e3f] bg-[#141922] p-5 space-y-4">

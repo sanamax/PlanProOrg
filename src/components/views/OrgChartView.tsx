@@ -21,7 +21,7 @@ import {
   SHORT_NAME,
   uid,
 } from '../../types/models';
-import { exportDirectoryToPdf } from '../../utils/exportPlan';
+import { exportOrgChartToPdf } from '../../utils/exportPlan';
 
 interface LayoutNode {
   dept: Department;
@@ -60,7 +60,9 @@ export function OrgChartView() {
     goToEmployeeOnPlan,
     upsertDepartment,
     notify,
+    theme,
   } = useApp();
+  const isLight = theme === 'light';
 
   const containerRef = useRef<HTMLDivElement>(null);
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
@@ -73,6 +75,7 @@ export function OrgChartView() {
   const [addingParentId, setAddingParentId] = useState<string | null>(null);
   const [newDeptName, setNewDeptName] = useState('');
   const [newDeptLevel, setNewDeptLevel] = useState<DepartmentLevel>('division');
+  const [isExportingPdf, setIsExportingPdf] = useState(false);
 
   const activeDepts = useMemo(() => data.departments.filter((d) => !d.archived), [data.departments]);
   const activeEmps = useMemo(() => data.employees.filter((e) => !e.archived), [data.employees]);
@@ -301,22 +304,27 @@ export function OrgChartView() {
           </button>
           <button
             type="button"
-            onClick={() =>
-              void exportDirectoryToPdf(data, 'org')
+            disabled={isExportingPdf}
+            onClick={() => {
+              setIsExportingPdf(true);
+              void exportOrgChartToPdf(data)
                 .then((res) =>
                   notify(
                     res.method === 'native' && res.path
-                      ? `Файл сохранён: ${res.path}`
-                      : 'Оргструктура выгружена в PDF',
+                      ? `PDF оргструктуры сохранён: ${res.path}`
+                      : `PDF оргструктуры скачан (${res.filename})`,
                     'success'
                   )
                 )
-                .catch((err) => notify(err instanceof Error ? err.message : 'Ошибка экспорта PDF', 'error'))
-            }
-            className="inline-flex h-8 items-center gap-1.5 rounded-md bg-[#3b82f6] px-3 text-xs font-medium text-white hover:bg-[#2563eb]"
+                .catch((err) =>
+                  notify(err instanceof Error ? err.message : 'Ошибка экспорта оргструктуры в PDF', 'error')
+                )
+                .finally(() => setIsExportingPdf(false));
+            }}
+            className="inline-flex h-8 items-center gap-1.5 rounded-md bg-[#3b82f6] px-3 text-xs font-medium text-white hover:bg-[#2563eb] disabled:opacity-60"
           >
             <Download className="h-3.5 w-3.5" />
-            PDF
+            {isExportingPdf ? 'Экспорт…' : 'PDF'}
           </button>
         </div>
       </div>
@@ -360,7 +368,7 @@ export function OrgChartView() {
                     key={i}
                     d={`M ${ed.x1} ${ed.y1} L ${ed.x1} ${midY} L ${ed.x2} ${midY} L ${ed.x2} ${ed.y2}`}
                     fill="none"
-                    stroke={ed.color}
+                    stroke={isLight ? '#94a3b8' : ed.color}
                     strokeWidth={1.6}
                   />
                 );

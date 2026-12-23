@@ -37,7 +37,7 @@
     font-family: inherit;
   }
 
-  /* Crisp dark scrollbars */
+  /* Crisp scrollbars */
   ::-webkit-scrollbar {
     width: 8px;
     height: 8px;
@@ -52,6 +52,173 @@
   ::-webkit-scrollbar-thumb:hover {
     background: #3a4760;
   }
+
+  html.light,
+  html.light body,
+  html.light #root {
+    background-color: #f3f6fa;
+    color: #0f172a;
+  }
+
+  html.light ::-webkit-scrollbar-track {
+    background: #eef2f6;
+  }
+  html.light ::-webkit-scrollbar-thumb {
+    background: #cbd5e1;
+  }
+  html.light ::-webkit-scrollbar-thumb:hover {
+    background: #94a3b8;
+  }
+}
+
+/* =========================================================
+ * Day (Light) Theme Overrides — crisp corporate blueprint
+ * Unlayered so they cleanly override Tailwind v4 utilities
+ * while keeping Night (html.dark) 100% pixel-identical.
+ * ========================================================= */
+html.light [class*="bg-[#0e1116]"] {
+  background-color: #f3f6fa;
+}
+html.light [class*="bg-[#11161f]"] {
+  background-color: #eef2f7;
+}
+html.light [class*="bg-[#141922]"],
+html.light [class*="bg-[#141a24]"] {
+  background-color: #ffffff;
+}
+html.light [class*="bg-[#171d27]"] {
+  background-color: #f1f5f9;
+}
+html.light [class*="bg-[#18202c]"],
+html.light [class*="bg-[#1a212e]"],
+html.light [class*="bg-[#1e2430]"],
+html.light [class*="bg-[#232730]"] {
+  background-color: #eef2f6;
+}
+html.light [class*="bg-[#1e293b]"],
+html.light [class*="bg-[#212a3a]"] {
+  background-color: #e2e8f0;
+}
+html.light [class*="bg-[#182235]"],
+html.light [class*="bg-[#1a2538]"],
+html.light [class*="bg-[#1b283d]"] {
+  background-color: #eff6ff;
+}
+html.light [class*="bg-[#1f2120]"],
+html.light [class*="bg-[#26231d]"] {
+  background-color: #fef3c7;
+}
+html.light [class*="bg-[#1d2b24]"],
+html.light [class*="bg-[#172c2b]"] {
+  background-color: #ecfdf5;
+}
+html.light [class*="bg-[#251c32]"] {
+  background-color: #f5f3ff;
+}
+html.light [class*="bg-[#22171b]"] {
+  background-color: #fff1f2;
+}
+html.light [class*="bg-[#2d1c22]"] {
+  background-color: #ffe4e6;
+}
+html.light [class*="hover:bg-[#1a212e]"]:hover {
+  background-color: #e2e8f0;
+}
+html.light [class*="hover:bg-[#212a3a]"]:hover,
+html.light [class*="hover:bg-[#252e3f]"]:hover {
+  background-color: #e2e8f0;
+}
+html.light [class*="hover:bg-[#2d1c22]"]:hover {
+  background-color: #ffe4e6;
+}
+html.light [class*="bg-[#252e3f]"] {
+  background-color: #cbd5e1;
+}
+
+/* Borders */
+html.light [class*="border-[#252e3f]"] {
+  border-color: #dbe3ed;
+}
+html.light [class*="border-[#334057]"],
+html.light [class*="border-[#475569]"] {
+  border-color: #cbd5e1;
+}
+html.light [class*="border-[#3b2930]"] {
+  border-color: #fecdd3;
+}
+html.light [class*="divide-[#252e3f]"] > :not(:last-child) {
+  border-color: #e2e8f0;
+}
+html.light [class*="hover:border-[#334057]"]:hover,
+html.light [class*="hover:border-[#3b4963]"]:hover {
+  border-color: #94a3b8;
+}
+
+/* Typography */
+html.light [class*="text-[#e6eaf0]"] {
+  color: #0f172a;
+}
+html.light [class*="text-[#cbd5e1]"] {
+  color: #334155;
+}
+html.light [class*="text-[#94a3b8]"] {
+  color: #475569;
+}
+html.light [class*="text-[#64748b]"] {
+  color: #64748b;
+}
+html.light [class*="text-[#475569]"] {
+  color: #94a3b8;
+}
+html.light [class*="text-[#60a5fa]"],
+html.light [class*="text-[#93c5fd]"] {
+  color: #2563eb;
+}
+html.light [class*="hover:text-white"]:hover {
+  color: #0f172a;
+}
+/* Keep white text crisp on solid accent/status buttons and logo badge */
+html.light .text-white:not([class*="bg-[#3b82f6]"]):not([class*="bg-[#2563eb]"]):not([class*="bg-emerald-600"]):not([class*="bg-emerald-500"]):not([class*="bg-rose-600"]):not([class*="bg-rose-500"]):not([class*="bg-blue-600"]):not([class*="bg-amber-600"]):not([class*="bg-indigo-600"]):not([class*="bg-violet-600"]):not([data-keep-white]) {
+  color: #0f172a;
+}
+html.light [class*="bg-[#3b82f6]"].hover\:text-white:hover,
+html.light [class*="bg-[#2563eb]"].hover\:text-white:hover,
+html.light [class*="bg-emerald-600"].hover\:text-white:hover,
+html.light [class*="bg-rose-600"].hover\:text-white:hover,
+html.light [data-keep-white] {
+  color: #ffffff;
+}
+
+/* Accessible status badge inks in Day mode */
+html.light .text-emerald-200,
+html.light .text-emerald-300 {
+  color: #047857;
+}
+html.light .text-amber-100\/80,
+html.light .text-amber-200,
+html.light .text-amber-300 {
+  color: #b45309;
+}
+html.light .text-rose-200,
+html.light .text-rose-300 {
+  color: #be123c;
+}
+html.light .text-sky-200,
+html.light .text-sky-300 {
+  color: #0369a1;
+}
+html.light .text-purple-200,
+html.light .text-purple-300 {
+  color: #7e22ce;
+}
+
+/* Active navigation pill in Day mode */
+html.light [data-nav-active="true"] {
+  background-color: #eff6ff;
+  color: #1d4ed8;
+}
+html.light [data-nav-active="true"] svg {
+  color: #2563eb;
 }
 
 .tabular-nums {

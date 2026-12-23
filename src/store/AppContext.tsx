@@ -110,6 +110,10 @@ interface AppContextValue {
   isLocked: boolean;
   unlockApp: () => void;
   lockApp: () => void;
+  // Theme (Day / Night)
+  theme: 'dark' | 'light';
+  setTheme: (theme: 'dark' | 'light') => void;
+  toggleTheme: () => void;
 }
 
 const AppContext = createContext<AppContextValue | null>(null);
@@ -128,6 +132,32 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [searchOpen, setSearchOpen] = useState(false);
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
   const [isLocked, setIsLocked] = useState(false);
+  const [theme, setThemeState] = useState<'dark' | 'light'>(() => {
+    try {
+      return localStorage.getItem('planpro_theme') === 'light' ? 'light' : 'dark';
+    } catch {
+      return 'dark';
+    }
+  });
+
+  useEffect(() => {
+    const root = document.documentElement;
+    root.classList.toggle('light', theme === 'light');
+    root.classList.toggle('dark', theme === 'dark');
+    try {
+      localStorage.setItem('planpro_theme', theme);
+    } catch {
+      // ignore storage errors
+    }
+  }, [theme]);
+
+  const setTheme = useCallback((next: 'dark' | 'light') => {
+    setThemeState(next);
+  }, []);
+
+  const toggleTheme = useCallback(() => {
+    setThemeState((prev) => (prev === 'dark' ? 'light' : 'dark'));
+  }, []);
 
   // Undo / Redo stacks (up to 50 steps)
   const [past, setPast] = useState<HistoryEntry[]>([]);
@@ -742,6 +772,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       lockApp: () => {
         if (data.settings.passwordHash) setIsLocked(true);
       },
+      theme,
+      setTheme,
+      toggleTheme,
     }),
     [
       data,
@@ -784,6 +817,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       replaceEntireData,
       resetToDemoData,
       isLocked,
+      theme,
+      setTheme,
+      toggleTheme,
     ]
   );
 
