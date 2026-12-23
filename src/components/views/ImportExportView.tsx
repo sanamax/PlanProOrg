@@ -30,6 +30,22 @@ export function ImportExportView() {
   const [onlyValid, setOnlyValid] = useState(true);
   const [isParsing, setIsParsing] = useState(false);
 
+  const runExport = async (
+    action: () => Promise<{ method: 'native' | 'browser'; filename: string; path?: string }>,
+    browserMessage: string
+  ) => {
+    try {
+      const res = await action();
+      if (res.method === 'native' && res.path) {
+        notify(`Файл сохранён: ${res.path}`, 'success');
+      } else {
+        notify(browserMessage, 'success');
+      }
+    } catch (err) {
+      notify(err instanceof Error ? err.message : 'Не удалось сохранить файл', 'error');
+    }
+  };
+
   const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -88,10 +104,12 @@ export function ImportExportView() {
             <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
-                onClick={() => {
-                  downloadExcelTemplate();
-                  notify('Шаблон Excel скачан', 'success');
-                }}
+                onClick={() =>
+                  void runExport(
+                    () => downloadExcelTemplate(),
+                    'Шаблон Excel скачан (PlanPro_Shablon_Sotrudnikov.xlsx)'
+                  )
+                }
                 className="inline-flex items-center gap-1.5 rounded-md border border-[#334057] bg-[#1a212e] px-3.5 py-2 text-xs font-medium text-[#cbd5e1] hover:text-white"
               >
                 <Download className="h-3.5 w-3.5" />
@@ -268,34 +286,32 @@ export function ImportExportView() {
             <div className="flex flex-wrap gap-2 pt-1">
               <button
                 type="button"
-                onClick={() => {
-                  exportEmployeesToXlsx(data);
-                  notify('Выгружено в XLSX', 'success');
-                }}
+                onClick={() => void runExport(() => exportEmployeesToXlsx(data), 'Выгружено в XLSX')}
                 className="rounded-md border border-[#334057] bg-[#1a212e] px-3 py-1.5 text-xs font-medium text-[#cbd5e1] hover:text-white"
               >
                 Скачать XLSX
               </button>
               <button
                 type="button"
-                onClick={() => {
-                  exportEmployeesToCsv(data);
-                  notify('Выгружено в CSV', 'success');
-                }}
+                onClick={() => void runExport(() => exportEmployeesToCsv(data), 'Выгружено в CSV')}
                 className="rounded-md border border-[#334057] bg-[#1a212e] px-3 py-1.5 text-xs font-medium text-[#cbd5e1] hover:text-white"
               >
                 Скачать CSV
               </button>
               <button
                 type="button"
-                onClick={() => void exportDirectoryToPdf(data, 'employees')}
+                onClick={() =>
+                  void runExport(() => exportDirectoryToPdf(data, 'employees'), 'Справочник сотрудников выгружен в PDF')
+                }
                 className="rounded-md border border-[#334057] bg-[#1a212e] px-3 py-1.5 text-xs font-medium text-[#cbd5e1] hover:text-white"
               >
                 Сотрудники PDF
               </button>
               <button
                 type="button"
-                onClick={() => void exportDirectoryToPdf(data, 'org')}
+                onClick={() =>
+                  void runExport(() => exportDirectoryToPdf(data, 'org'), 'Оргструктура выгружена в PDF')
+                }
                 className="rounded-md border border-[#334057] bg-[#1a212e] px-3 py-1.5 text-xs font-medium text-[#cbd5e1] hover:text-white"
               >
                 Оргструктура PDF

@@ -698,14 +698,19 @@ export function FloorPlanEditor() {
     if (!svgRef.current || !currentFloor) return;
     const fname = `PlanPro_${currentFloor.name.replace(/\s+/g, '_')}`;
     try {
-      if (fmt === 'svg') exportSvgString(svgRef.current, fname);
-      else if (fmt === 'png') await exportSvgAsRaster(svgRef.current, fname, 'png');
-      else if (fmt === 'jpg') await exportSvgAsRaster(svgRef.current, fname, 'jpeg');
+      let res;
+      if (fmt === 'svg') res = await exportSvgString(svgRef.current, fname);
+      else if (fmt === 'png') res = await exportSvgAsRaster(svgRef.current, fname, 'png');
+      else if (fmt === 'jpg') res = await exportSvgAsRaster(svgRef.current, fname, 'jpeg');
       else if (fmt === 'pdf')
-        await exportSvgAsPdf(svgRef.current, fname, `План помещения: ${currentFloor.name}`);
-      notify(`Экспортировано в ${fmt.toUpperCase()}`, 'success');
-    } catch {
-      notify('Не удалось выполнить экспорт плана', 'error');
+        res = await exportSvgAsPdf(svgRef.current, fname, `План помещения: ${currentFloor.name}`);
+      if (res?.method === 'native' && res.path) {
+        notify(`Файл сохранён: ${res.path}`, 'success');
+      } else {
+        notify(`Экспортировано в ${fmt.toUpperCase()}`, 'success');
+      }
+    } catch (err) {
+      notify(err instanceof Error ? err.message : 'Не удалось выполнить экспорт плана', 'error');
     }
   };
 

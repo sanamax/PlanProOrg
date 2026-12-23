@@ -1,6 +1,7 @@
 import * as XLSX from 'xlsx';
 import type { AppData, Employee, Gender } from '../types/models';
 import { FULL_NAME, uid } from '../types/models';
+import { saveFile, type SaveFileResult } from './fileDownload';
 
 export const EXCEL_HEADERS = [
   'Штатный номер',
@@ -35,7 +36,9 @@ function parseGender(raw: string): Gender {
   return 'unspecified';
 }
 
-export function downloadExcelTemplate(): void {
+const XLSX_MIME = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+
+export async function downloadExcelTemplate(): Promise<SaveFileResult> {
   const sampleRows = [
     [
       'ТС-101',
@@ -81,10 +84,12 @@ export function downloadExcelTemplate(): void {
   ws['!cols'] = EXCEL_HEADERS.map((h) => ({ wch: Math.max(h.length + 4, 18) }));
   const wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, ws, 'Сотрудники');
-  XLSX.writeFile(wb, 'PlanPro_Shablon_Sotrudnikov.xlsx');
+  const wbout = XLSX.write(wb, { bookType: 'xlsx', type: 'array' }) as ArrayBuffer;
+  const blob = new Blob([wbout], { type: XLSX_MIME });
+  return saveFile(blob, 'PlanPro_Shablon_Sotrudnikov.xlsx');
 }
 
-export function exportEmployeesToXlsx(data: AppData): void {
+export async function exportEmployeesToXlsx(data: AppData): Promise<SaveFileResult> {
   const locById = new Map(data.locations.map((l) => [l.id, l]));
   const deptById = new Map(data.departments.map((d) => [d.id, d]));
   const empById = new Map(data.employees.map((e) => [e.id, e]));
@@ -141,10 +146,12 @@ export function exportEmployeesToXlsx(data: AppData): void {
   XLSX.utils.book_append_sheet(wb, wsDept, 'Оргструктура');
 
   const stamp = new Date().toISOString().slice(0, 10);
-  XLSX.writeFile(wb, `PlanPro_Export_${stamp}.xlsx`);
+  const wbout = XLSX.write(wb, { bookType: 'xlsx', type: 'array' }) as ArrayBuffer;
+  const blob = new Blob([wbout], { type: XLSX_MIME });
+  return saveFile(blob, `PlanPro_Export_${stamp}.xlsx`);
 }
 
-export function exportEmployeesToCsv(data: AppData): void {
+export async function exportEmployeesToCsv(data: AppData): Promise<SaveFileResult> {
   const locById = new Map(data.locations.map((l) => [l.id, l]));
   const deptById = new Map(data.departments.map((d) => [d.id, d]));
   const empById = new Map(data.employees.map((e) => [e.id, e]));
@@ -189,14 +196,8 @@ export function exportEmployeesToCsv(data: AppData): void {
 
   // UTF-8 BOM so Russian Excel opens Cyrillic cleanly
   const blob = new Blob(['\uFEFF' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = `PlanPro_Sotrudniki_${new Date().toISOString().slice(0, 10)}.csv`;
-  document.body.appendChild(a);
-  a.click();
-  document.body.removeChild(a);
-  URL.revokeObjectURL(url);
+  const stamp = new Date().toISOString().slice(0, 10);
+  return saveFile(blob, `PlanPro_Sotrudniki_${stamp}.csv`);
 }
 
 export interface ParsedImportRow {

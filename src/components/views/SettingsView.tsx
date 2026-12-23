@@ -227,7 +227,18 @@ export function SettingsView() {
             <div className="flex flex-wrap gap-2">
               <button
                 type="button"
-                onClick={() => downloadBackupFile(data)}
+                onClick={() =>
+                  void downloadBackupFile(data)
+                    .then((res) =>
+                      notify(
+                        res.method === 'native' && res.path
+                          ? `Файл сохранён: ${res.path}`
+                          : `Резервная копия скачана (${res.filename})`,
+                        'success'
+                      )
+                    )
+                    .catch((err) => notify(err instanceof Error ? err.message : 'Ошибка выгрузки копии', 'error'))
+                }
                 className="inline-flex items-center gap-1.5 rounded-md border border-[#334057] bg-[#1a212e] px-3 py-1.5 text-xs text-[#cbd5e1] hover:text-white"
               >
                 <Download className="h-3.5 w-3.5" />

@@ -8,6 +8,7 @@ import {
   nativeLoadDbState,
   nativeSaveDbState,
 } from './tauriBridge';
+import { saveFile, type SaveFileResult } from './fileDownload';
 
 const DB_NAME = 'PlanProLocalDB';
 const DB_VERSION = 1;
@@ -256,7 +257,7 @@ export async function deleteBackupSnapshot(id: string): Promise<void> {
   }
 }
 
-export function downloadBackupFile(data: AppData): void {
+export async function downloadBackupFile(data: AppData): Promise<SaveFileResult> {
   const payload = JSON.stringify(
     {
       format: 'planpro-backup',
@@ -268,15 +269,8 @@ export function downloadBackupFile(data: AppData): void {
     2
   );
   const blob = new Blob([payload], { type: 'application/json;charset=utf-8' });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
   const stamp = new Date().toISOString().slice(0, 10);
-  a.href = url;
-  a.download = `planpro_backup_${stamp}.json`;
-  document.body.appendChild(a);
-  a.click();
-  document.body.removeChild(a);
-  URL.revokeObjectURL(url);
+  return saveFile(blob, `planpro_backup_${stamp}.json`);
 }
 
 export async function parseBackupFile(file: File): Promise<AppData> {

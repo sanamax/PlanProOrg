@@ -301,7 +301,18 @@ export function OrgChartView() {
           </button>
           <button
             type="button"
-            onClick={() => void exportDirectoryToPdf(data, 'org')}
+            onClick={() =>
+              void exportDirectoryToPdf(data, 'org')
+                .then((res) =>
+                  notify(
+                    res.method === 'native' && res.path
+                      ? `Файл сохранён: ${res.path}`
+                      : 'Оргструктура выгружена в PDF',
+                    'success'
+                  )
+                )
+                .catch((err) => notify(err instanceof Error ? err.message : 'Ошибка экспорта PDF', 'error'))
+            }
             className="inline-flex h-8 items-center gap-1.5 rounded-md bg-[#3b82f6] px-3 text-xs font-medium text-white hover:bg-[#2563eb]"
           >
             <Download className="h-3.5 w-3.5" />

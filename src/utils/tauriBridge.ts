@@ -75,3 +75,20 @@ export async function nativeLoadBackup(id: string): Promise<string | null> {
 export async function nativeDeleteBackup(id: string): Promise<void> {
   await tauriInvoke('delete_backup', { id });
 }
+
+function uint8ToBase64(bytes: Uint8Array): string {
+  const chunkSize = 0x8000;
+  const parts: string[] = [];
+  for (let i = 0; i < bytes.length; i += chunkSize) {
+    const slice = bytes.subarray(i, i + chunkSize);
+    parts.push(String.fromCharCode(...slice));
+  }
+  return btoa(parts.join(''));
+}
+
+export async function nativeSaveExportFile(filename: string, bytes: Uint8Array): Promise<string> {
+  return tauriInvoke<string>('save_export_file', {
+    filename,
+    base64Data: uint8ToBase64(bytes),
+  });
+}

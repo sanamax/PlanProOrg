@@ -269,6 +269,88 @@ fn open_storage_folder() -> Result<(), String> {
     Ok(())
 }
 
+fn sanitize_filename(raw: &str) -> Result<String, String> {
+    let candidate = raw.rsplit(['/', '\\']).next().unwrap_or(raw).trim();
+    if candidate.is_empty() || candidate == "." || candidate == ".." {
+        return Err("Некорректное имя файла".to_string());
+    }
+    let cleaned: String = candidate
+        .chars()
+        .map(|c| {
+            if matches!(c, '<' | '>' | ':' | '"' | '/' | '\\' | '|' | '?' | '*') || c.is_control() {
+                '_'
+            } else {
+                c
+            }
+        })
+        .collect();
+    let trimmed = cleaned.trim().trim_end_matches('.');
+    if trimmed.is_empty() {
+        return Err("Некорректное имя файла".to_string());
+    }
+    Ok(trimmed.to_string())
+}
+
+fn decode_base64(input: &str) -> Result<Vec<u8>, String> {
+    fn val(b: u8) -> Option<u8> {
+        match b {
+            b'A'..=b'Z' => Some(b - b'A'),
+            b'a'..=b'z' => Some(b - b'a' + 26),
+            b'0'..=b'9' => Some(b - b'0' + 52),
+            b'+' => Some(62),
+            b'/' => Some(63),
+            _ => None,
+        }
+    }
+
+    let bytes: Vec<u8> = input
+        .bytes()
+        .filter(|b| !b.is_ascii_whitespace())
+        .collect();
+    if bytes.is_empty() {
+        return Ok(Vec::new());
+    }
+    if bytes.len() % 4 != 0 {
+        return Err("Некорректный формат base64".to_string());
+    }
+
+    let mut out = Vec::with_capacity((bytes.len() / 4) * 3);
+    for chunk in bytes.chunks_exact(4) {
+        let a = val(chunk[0]).ok_or_else(|| "Ошибка декодирования base64".to_string())?;
+        let b = val(chunk[1]).ok_or_else(|| "Ошибка декодирования base64".to_string())?;
+        out.push((a << 2) | (b >> 4));
+
+        if chunk[2] != b'=' {
+            let c = val(chunk[2]).ok_or_else(|| "Ошибка декодирования base64".to_string())?;
+            out.push((b << 4) | (c >> 2));
+            if chunk[3] != b'=' {
+                let d = val(chunk[3]).ok_or_else(|| "Ошибка декодирования base64".to_string())?;
+                out.push((c << 6) | d);
+            }
+        }
+    }
+    Ok(out)
+}
+
+#[tauri::command]
+fn save_export_file(filename: String, base64_data: String) -> Result<String, String> {
+    let safe_name = sanitize_filename(&filename)?;
+    let bytes = decode_base64(&base64_data)?;
+
+    let target_dir = match dirs::download_dir() {
+        Some(dir) => dir,
+        None => ensure_folder_structure()?.join("Exports"),
+    };
+    fs::create_dir_all(&target_dir)
+        .map_err(|e| format!("Не удалось открыть папку сохранения: {}", e))?;
+
+    let target_path = target_dir.join(&safe_name);
+    fs::write(&target_path, &bytes)
+        .map_err(|e| format!("Не удалось сохранить файл {}: {}", safe_name, e))?;
+
+    Ok(target_path.to_string_lossy().to_string())
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     // Ensure Documents\Plan folder structure and SQLite database exist on first launch
@@ -283,7 +365,8 @@ pub fn run() {
             list_backups,
             load_backup,
             delete_backup,
-            open_storage_folder
+            open_storage_folder,
+            save_export_file
         ])
         .run(tauri::generate_context!())
         .expect("Ошибка запуска desktop-приложения ПланПро");

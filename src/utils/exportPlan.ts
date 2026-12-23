@@ -1,13 +1,14 @@
 import { jsPDF } from 'jspdf';
 import type { AppData } from '../types/models';
 import { FULL_NAME } from '../types/models';
+import { saveFile, type SaveFileResult } from './fileDownload';
 
-export function exportSvgString(svgEl: SVGSVGElement, fileName: string): void {
+export async function exportSvgString(svgEl: SVGSVGElement, fileName: string): Promise<SaveFileResult> {
   const clone = svgEl.cloneNode(true) as SVGSVGElement;
   clone.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
   const serialized = new XMLSerializer().serializeToString(clone);
   const blob = new Blob([serialized], { type: 'image/svg+xml;charset=utf-8' });
-  triggerDownload(blob, `${fileName}.svg`);
+  return saveFile(blob, `${fileName}.svg`);
 }
 
 async function svgToCanvas(svgEl: SVGSVGElement, scale = 2, bgColor = '#0e1116'): Promise<HTMLCanvasElement> {
@@ -50,12 +51,13 @@ export async function exportSvgAsRaster(
   svgEl: SVGSVGElement,
   fileName: string,
   format: 'png' | 'jpeg'
-): Promise<void> {
+): Promise<SaveFileResult> {
   const canvas = await svgToCanvas(svgEl, 2, format === 'jpeg' ? '#11161f' : '#0e1116');
   const mime = format === 'png' ? 'image/png' : 'image/jpeg';
   const ext = format === 'png' ? 'png' : 'jpg';
   const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, mime, 0.94));
-  if (blob) triggerDownload(blob, `${fileName}.${ext}`);
+  if (!blob) throw new Error('Не удалось сформировать изображение');
+  return saveFile(blob, `${fileName}.${ext}`);
 }
 
 export async function exportSvgAsPdf(
@@ -64,7 +66,7 @@ export async function exportSvgAsPdf(
   title: string,
   orientation: 'landscape' | 'portrait' = 'landscape',
   format: 'a4' | 'a3' = 'a4'
-): Promise<void> {
+): Promise<SaveFileResult> {
   const canvas = await svgToCanvas(svgEl, 2, '#11161f');
   const imgData = canvas.toDataURL('image/png');
   const doc = new jsPDF({ orientation, unit: 'mm', format });
@@ -94,10 +96,10 @@ export async function exportSvgAsPdf(
   const drawW = canvas.width * ratio;
   const drawH = canvas.height * ratio;
   doc.addImage(imgData, 'PNG', 10 + (availW - drawW) / 2, 20, drawW, drawH);
-  doc.save(`${fileName}.pdf`);
+  return saveFile(doc.output('blob'), `${fileName}.pdf`);
 }
 
-export async function exportDirectoryToPdf(data: AppData, mode: 'employees' | 'org'): Promise<void> {
+export async function exportDirectoryToPdf(data: AppData, mode: 'employees' | 'org'): Promise<SaveFileResult> {
   const deptById = new Map(data.departments.map((d) => [d.id, d]));
   const locById = new Map(data.locations.map((l) => [l.id, l]));
 
@@ -143,7 +145,7 @@ export async function exportDirectoryToPdf(data: AppData, mode: 'employees' | 'o
   canvas.width = width;
   canvas.height = height;
   const ctx = canvas.getContext('2d');
-  if (!ctx) return;
+  if (!ctx) throw new Error('Не удалось сформировать PDF');
 
   ctx.fillStyle = '#ffffff';
   ctx.fillRect(0, 0, width, height);
@@ -196,20 +198,9 @@ export async function exportDirectoryToPdf(data: AppData, mode: 'employees' | 'o
   const pageH = doc.internal.pageSize.getHeight();
   const ratio = Math.min((pageW - 16) / width, (pageH - 16) / height);
   doc.addImage(canvas.toDataURL('image/png'), 'PNG', 8, 8, width * ratio, height * ratio);
-  doc.save(
+  const filename =
     mode === 'employees'
       ? `PlanPro_Employees_${new Date().toISOString().slice(0, 10)}.pdf`
-      : `PlanPro_OrgChart_${new Date().toISOString().slice(0, 10)}.pdf`
-  );
-}
-
-function triggerDownload(blob: Blob, filename: string): void {
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = filename;
-  document.body.appendChild(a);
-  a.click();
-  document.body.removeChild(a);
-  URL.revokeObjectURL(url);
+      : `PlanPro_OrgChart_${new Date().toISOString().slice(0, 10)}.pdf`;
+  return saveFile(doc.output('blob'), filename);
 }
