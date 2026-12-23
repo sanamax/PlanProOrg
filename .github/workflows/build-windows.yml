@@ -6,6 +6,9 @@ on:
     tags:
       - 'v*'
 
+permissions:
+  contents: write
+
 jobs:
   build-windows:
     runs-on: windows-latest
@@ -27,6 +30,52 @@ jobs:
         with:
           workspaces: src-tauri
 
+      - name: Sync version from git tag
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: pwsh
+        run: |
+          @'
+          const fs = require('fs');
+
+          const tag = (process.env.GITHUB_REF_NAME || '').trim();
+          if (!tag.startsWith('v')) {
+            throw new Error(`Ожидался тег формата v*, получен: ${tag}`);
+          }
+          const version = tag.slice(1);
+          if (!/^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/.test(version)) {
+            throw new Error(`Некорректный формат версии SemVer в теге ${tag}: ${version}`);
+          }
+
+          for (const file of ['package.json', 'src-tauri/tauri.conf.json']) {
+            const data = JSON.parse(fs.readFileSync(file, 'utf8'));
+            data.version = version;
+            fs.writeFileSync(file, JSON.stringify(data, null, 2) + '\n', 'utf8');
+            console.log(`Updated ${file} -> ${version}`);
+          }
+
+          const cargoPath = 'src-tauri/Cargo.toml';
+          const cargo = fs.readFileSync(cargoPath, 'utf8');
+          let inPackage = false;
+          let updated = false;
+          const lines = cargo.split(/\r?\n/).map((line) => {
+            const trimmed = line.trim();
+            if (trimmed.startsWith('[') && trimmed.endsWith(']')) {
+              inPackage = trimmed === '[package]';
+              return line;
+            }
+            if (inPackage && !updated && /^version\s*=\s*".*"$/.test(trimmed)) {
+              updated = true;
+              return `version = "${version}"`;
+            }
+            return line;
+          });
+          if (!updated) {
+            throw new Error('Не найдено поле version в секции [package] файла src-tauri/Cargo.toml');
+          }
+          fs.writeFileSync(cargoPath, lines.join('\n'), 'utf8');
+          console.log(`Updated ${cargoPath} -> ${version}`);
+          '@ | node
+
       - name: Install frontend dependencies
         run: if (Test-Path package-lock.json) { npm ci } else { npm install }
 
@@ -36,10 +85,33 @@ jobs:
       - name: Build Windows installer (.exe / .msi)
         run: npx tauri build --target x86_64-pc-windows-msvc
 
-      - name: Upload Windows installers
+      - name: Upload Windows installers artifact
         uses: actions/upload-artifact@v6
         with:
           name: PlanPro-Windows-Installers
           path: |
             src-tauri/target/x86_64-pc-windows-msvc/release/bundle/nsis/*.exe
             src-tauri/target/x86_64-pc-windows-msvc/release/bundle/msi/*.msi
+
+      - name: Upload installers to GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $tag = $env:GITHUB_REF_NAME
+          $files = @()
+          $files += Get-ChildItem -Path "src-tauri/target/x86_64-pc-windows-msvc/release/bundle/nsis/*.exe" -ErrorAction SilentlyContinue | Select-Object -ExpandProperty FullName
+          $files += Get-ChildItem -Path "src-tauri/target/x86_64-pc-windows-msvc/release/bundle/msi/*.msi" -ErrorAction SilentlyContinue | Select-Object -ExpandProperty FullName
+          if ($files.Count -eq 0) {
+            throw "Не найдены собранные установщики (.exe / .msi)"
+          }
+          $null = gh release view $tag 2>&1
+          if ($LASTEXITCODE -eq 0) {
+            gh release upload $tag $files --clobber
+          } else {
+            gh release create $tag $files --title "ПланПро $tag" --generate-notes
+          }
+          if ($LASTEXITCODE -ne 0) {
+            throw "Не удалось загрузить установщики в GitHub Release $tag"
+          }
