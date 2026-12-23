@@ -1,6 +1,14 @@
 # ПланПро — Планы помещений, рабочие места и организационная структура
 
+![Windows 10/11](https://img.shields.io/badge/Windows-10%20%2F%2011-0078D6?style=flat-square&logo=windows&logoColor=white)
+![Tauri 2](https://img.shields.io/badge/Tauri-2.0-24C8DB?style=flat-square&logo=tauri&logoColor=white)
+![React 19](https://img.shields.io/badge/React-19-61DAFB?style=flat-square&logo=react&logoColor=black)
+![TypeScript](https://img.shields.io/badge/TypeScript-7-3178C6?style=flat-square&logo=typescript&logoColor=white)
+![SQLite WAL](https://img.shields.io/badge/SQLite-WAL-003B57?style=flat-square&logo=sqlite&logoColor=white)
+
 Автономное desktop-приложение для **Windows** (Tauri 2 + React + TypeScript + встроенный SQLite WAL), а также веб-версия с локальным хранением данных в IndexedDB.
+
+![Редактор планов помещений ПланПро](./docs/images/floor-plan-editor.jpg)
 
 ## Основные возможности
 
@@ -12,18 +20,34 @@
 - **Архив, Undo/Redo (50 шагов), глобальный поиск (`Ctrl+K`)** и защита локальным паролем.
 - **Локальная база данных:** в Windows-приложении автоматически создаётся папка `Документы\Plan\Database\planpro.db` с резервными копиями в `Backups\`.
 
+## Интерфейс приложения
+
+### Организационная структура
+Интерактивное дерево подчинения от головной организации до отделов и групп с подсчётом штата, вакансий и быстрым сворачиванием ветвей.
+
+![Дерево организационной структуры ПланПро](./docs/images/org-chart.jpg)
+
 ## Сборка установщика Windows (`.exe` / `.msi`)
 
 Подробная пошаговая инструкция по **облачной сборке через GitHub Actions** (без установки Rust/Visual Studio) и **локальной сборке на Windows 10/11**, включая решение частых ошибок и перенос базы данных между ПК:
 
 👉 **[DESKTOP_WINDOWS_BUILD.md](./DESKTOP_WINDOWS_BUILD.md)**
 
+### Автоматический релиз по тегу
+
+При отправке Git-тега формата `v*` (например, `v1.0.1`) GitHub Actions автоматически подставит версию в проект, соберёт установщики `.exe` и `.msi` и прикрепит их в **GitHub Releases**:
+
+```bash
+git tag v1.0.1
+git push origin v1.0.1
+```
+
 ## Быстрые команды
 
 ```bash
-npm install        # Установка зависимостей
-npm run dev        # Запуск веб-версии для разработки
-npm run build      # Сборка фронтенда (dist/)
-npm run tauri:dev  # Запуск desktop-окна (Tauri 2)
+npm install         # Установка зависимостей
+npm run dev         # Запуск веб-версии для разработки
+npm run build       # Сборка фронтенда (dist/)
+npm run tauri:dev   # Запуск desktop-окна (Tauri 2)
 npm run tauri:build # Сборка Windows-установщиков (.exe и .msi)
 ```
