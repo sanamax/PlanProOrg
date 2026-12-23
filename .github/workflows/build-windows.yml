@@ -111,6 +111,10 @@ jobs:
             gh release upload $tag $files --clobber
           } else {
             gh release create $tag $files --title "ПланПро $tag" --generate-notes
+            if ($LASTEXITCODE -ne 0) {
+              # Parallel macOS job may have just created the release — retry upload
+              gh release upload $tag $files --clobber
+            }
           }
           if ($LASTEXITCODE -ne 0) {
             throw "Не удалось загрузить установщики в GitHub Release $tag"

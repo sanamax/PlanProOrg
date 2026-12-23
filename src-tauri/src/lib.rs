@@ -244,6 +244,15 @@ fn build_storage_info() -> Result<StorageInfo, String> {
         .query_row("SELECT COUNT(*) FROM backups", [], |row| row.get::<_, i64>(0))
         .unwrap_or(0) as usize;
 
+    let engine = if cfg!(target_os = "macos") {
+        "SQLite (WAL) · Локальная ФС macOS"
+    } else if cfg!(target_os = "windows") {
+        "SQLite (WAL) · Локальная ФС Windows"
+    } else {
+        "SQLite (WAL) · Локальная ФС"
+    }
+    .to_string();
+
     Ok(StorageInfo {
         root_dir: root.to_string_lossy().to_string(),
         default_root_dir: default_root.to_string_lossy().to_string(),
@@ -253,7 +262,7 @@ fn build_storage_info() -> Result<StorageInfo, String> {
         exports_dir: root.join("Exports").to_string_lossy().to_string(),
         db_size_bytes,
         backup_count,
-        engine: "SQLite (WAL) · Локальная ФС Windows".to_string(),
+        engine,
     })
 }
 
@@ -294,9 +303,28 @@ fn pick_storage_folder() -> Result<Option<String>, String> {
             Ok(Some(selected))
         }
     }
-    #[cfg(not(target_os = "windows"))]
+    #[cfg(target_os = "macos")]
     {
-        Err("Нативный выбор папки доступен в Windows-версии приложения".to_string())
+        let output = Command::new("osascript")
+            .args([
+                "-e",
+                "POSIX path of (choose folder with prompt \"Выберите папку для хранения базы данных ПланПро\")",
+            ])
+            .output()
+            .map_err(|e| format!("Не удалось открыть диалог выбора папки: {}", e))?;
+        if !output.status.success() {
+            return Ok(None);
+        }
+        let selected = String::from_utf8_lossy(&output.stdout).trim().to_string();
+        if selected.is_empty() {
+            Ok(None)
+        } else {
+            Ok(Some(selected))
+        }
+    }
+    #[cfg(not(any(target_os = "windows", target_os = "macos")))]
+    {
+        Err("Нативный выбор папки доступен в Windows и macOS версиях приложения".to_string())
     }
 }
 
