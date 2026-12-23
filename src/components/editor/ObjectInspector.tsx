@@ -63,6 +63,7 @@ export function ObjectInspector({
             <div>Колёсико — масштаб</div>
             <div>Пробел / СКМ — перемещение</div>
             <div>Ctrl+Z / Ctrl+Y — отмена / повтор</div>
+            <div>Стрелки — сдвиг на 1 (Shift — на 10)</div>
             <div>Delete — удалить выбранное</div>
             <div>ПКМ — контекстное меню</div>
           </div>

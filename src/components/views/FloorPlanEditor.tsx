@@ -250,15 +250,41 @@ export function FloorPlanEditor() {
     [activeObjects, selectedIds]
   );
 
-  // Keyboard Delete, Copy, Paste, Esc
+  // Keyboard Delete, Copy, Paste, Esc, Arrow nudge
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement | null;
-      if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT')) return;
+      if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable)) return;
       if (e.key === 'Escape') {
         setWallStart(null);
         setTool('select');
         setSelectedIds([]);
+      } else if (
+        selectedIds.length > 0 &&
+        !e.ctrlKey &&
+        !e.metaKey &&
+        !e.altKey &&
+        !dragState &&
+        (e.key === 'ArrowUp' || e.key === 'ArrowDown' || e.key === 'ArrowLeft' || e.key === 'ArrowRight')
+      ) {
+        const step = e.shiftKey ? 10 : 1;
+        const dx = e.key === 'ArrowRight' ? step : e.key === 'ArrowLeft' ? -step : 0;
+        const dy = e.key === 'ArrowDown' ? step : e.key === 'ArrowUp' ? -step : 0;
+        let movedAny = false;
+        const next = floorObjects.map((o) => {
+          if (!selectedIds.includes(o.id) || o.locked) return o;
+          movedAny = true;
+          return {
+            ...o,
+            x: Math.round(o.x) + dx,
+            y: Math.round(o.y) + dy,
+            x2: o.x2 !== undefined ? Math.round(o.x2) + dx : undefined,
+            y2: o.y2 !== undefined ? Math.round(o.y2) + dy : undefined,
+          };
+        });
+        if (!movedAny) return;
+        e.preventDefault();
+        commitFloorObjects('Сдвиг объекта стрелками', next);
       } else if ((e.key === 'Delete' || e.key === 'Backspace') && selectedIds.length > 0) {
         e.preventDefault();
         const next = floorObjects.filter((o) => !selectedIds.includes(o.id));
@@ -285,7 +311,7 @@ export function FloorPlanEditor() {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [selectedIds, floorObjects, clipboard, currentFloor, commitFloorObjects, notify]);
+  }, [selectedIds, floorObjects, clipboard, currentFloor, dragState, commitFloorObjects, notify]);
 
   // Dragging logic
   useEffect(() => {
